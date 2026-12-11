@@ -23,8 +23,11 @@ export class ProductService {
         );
     }
 
+    /** Devuelve undefined si el producto no existe o está inactivo. */
     getProductById(id: string): Observable<Product | undefined> {
         const docRef = doc(this.firestore, 'products', id);
-        return docData(docRef, { idField: 'id' }) as Observable<Product | undefined>;
+        return (docData(docRef, { idField: 'id' }) as Observable<Product | undefined>).pipe(
+            map((product) => (product?.is_active ? product : undefined)),
+        );
     }
 }

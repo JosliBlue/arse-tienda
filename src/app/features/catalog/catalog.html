@@ -59,6 +59,13 @@
             <div class="flex items-center justify-center py-20">
                 <div class="loader"></div>
             </div>
+        } @else if (error()) {
+            <!-- Error -->
+            <div class="flex flex-col items-center justify-center py-20 text-center">
+                <span class="icon-[mdi--alert-circle-outline] size-16 text-gray-300"></span>
+                <p class="mt-4 text-lg text-gray-500">No pudimos cargar los productos</p>
+                <p class="mt-1 text-sm text-gray-400">Revisa tu conexión e inténtalo de nuevo</p>
+            </div>
         } @else if (filteredProducts().length === 0) {
             <!-- Sin resultados -->
             <div class="flex flex-col items-center justify-center py-20 text-center">

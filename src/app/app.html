@@ -1,5 +1,10 @@
-<app-header />
+<div class="flex min-h-dvh flex-col">
+    <!-- display: contents para que el header sticky se pegue respecto a todo el layout -->
+    <app-header class="contents" />
 
-<router-outlet />
+    <main class="flex-1">
+        <router-outlet />
+    </main>
 
-<app-footer />
+    <app-footer />
+</div>

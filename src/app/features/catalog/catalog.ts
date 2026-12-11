@@ -1,9 +1,11 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProductService } from '@src/app/shared/services/product.service';
 import { CategoryService } from '@src/app/shared/services/category.service';
 import { Product } from '@src/app/shared/interfaces/product.interface';
 import { Category } from '@src/app/shared/interfaces/category.interface';
 import { ProductCard } from '@src/app/features/catalog/components/product-card/product-card';
+import { isProductAvailable } from '@src/app/shared/utils/product.utils';
 
 @Component({
     selector: 'app-catalog',
@@ -14,12 +16,14 @@ import { ProductCard } from '@src/app/features/catalog/components/product-card/p
 export class Catalog implements OnInit {
     private readonly productService = inject(ProductService);
     private readonly categoryService = inject(CategoryService);
+    private readonly destroyRef = inject(DestroyRef);
 
     products = signal<Product[]>([]);
     categories = signal<Category[]>([]);
     selectedCategoryId = signal<string | null>(null);
     searchQuery = signal('');
     loading = signal(true);
+    error = signal(false);
 
     filteredProducts = computed(() => {
         let result = this.products();
@@ -38,18 +42,33 @@ export class Catalog implements OnInit {
             );
         }
 
-        return result.filter((product) => this.isProductAvailable(product));
+        return result.filter(isProductAvailable);
     });
 
     ngOnInit(): void {
-        this.productService.getActiveProducts().subscribe((products) => {
-            this.products.set(products);
-            this.loading.set(false);
-        });
+        this.productService
+            .getActiveProducts()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (products) => {
+                    this.products.set(products);
+                    this.error.set(false);
+                    this.loading.set(false);
+                },
+                error: (err) => {
+                    console.error('Error cargando productos', err);
+                    this.error.set(true);
+                    this.loading.set(false);
+                },
+            });
 
-        this.categoryService.getCategories().subscribe((categories) => {
-            this.categories.set(categories);
-        });
+        this.categoryService
+            .getCategories()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (categories) => this.categories.set(categories),
+                error: (err) => console.error('Error cargando categorías', err),
+            });
     }
 
     selectCategory(categoryId: string | null): void {
@@ -65,15 +84,5 @@ export class Catalog implements OnInit {
         if (!categoryId) return '';
         const cat = this.categories().find((c) => c.id === categoryId);
         return cat?.name ?? '';
-    }
-
-    private isProductAvailable(product: Product): boolean {
-        if (product.variants?.length) {
-            return product.variants.some(
-                (variant) => !variant.is_stock || (variant.stock_quantity ?? 0) > 0,
-            );
-        }
-
-        return !product.is_stock || (product.stock_quantity ?? 0) > 0;
     }
 }

@@ -1,0 +1,99 @@
+@if (loading() || cards().length > 0) {
+    <section class="bg-white px-5 py-10 md:px-0 md:py-14">
+        <div class="m-auto max-w-6xl">
+            <div class="flex items-end justify-between gap-4 pb-6">
+                <h2 class="text-2xl">Categorías</h2>
+
+                <!-- Flechas (escritorio) -->
+                @if (!loading() && cards().length > 1) {
+                    <div class="hidden items-center gap-4 md:flex">
+                        <button
+                            type="button"
+                            (click)="scrollStep(-1)"
+                            aria-label="Categoría anterior"
+                            class="group flex cursor-pointer items-center rounded-sm text-gray-900 outline-none transition-colors duration-200 hover:text-(--colorsito) focus-visible:text-(--colorsito) focus-visible:ring-2 focus-visible:ring-violet-200 motion-reduce:transition-none"
+                        >
+                            <span
+                                class="icon-[mdi--chevron-left] size-6 transition-transform duration-200 group-hover:-translate-x-0.5 motion-reduce:transition-none"
+                            ></span>
+                        </button>
+                        <button
+                            type="button"
+                            (click)="scrollStep(1)"
+                            aria-label="Categoría siguiente"
+                            class="group flex cursor-pointer items-center rounded-sm text-gray-900 outline-none transition-colors duration-200 hover:text-(--colorsito) focus-visible:text-(--colorsito) focus-visible:ring-2 focus-visible:ring-violet-200 motion-reduce:transition-none"
+                        >
+                            <span
+                                class="icon-[mdi--chevron-right] size-6 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
+                            ></span>
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <!-- Carrusel: avanza solo, se pausa al pasar el mouse, al tocarlo o con el teclado -->
+            <div
+                #track
+                class="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 md:mx-0 md:gap-6 md:scroll-px-0 md:px-0"
+                (mouseenter)="onMouseEnter()"
+                (mouseleave)="onMouseLeave()"
+                (touchstart)="onTouchStart()"
+                (touchend)="onTouchEnd()"
+                (touchcancel)="onTouchEnd()"
+                (focusin)="onFocusIn()"
+                (focusout)="onFocusOut()"
+            >
+                @if (loading()) {
+                    @for (item of skeletons; track item) {
+                        <div
+                            class="aspect-4/5 w-[45%] shrink-0 animate-pulse rounded-2xl bg-gray-100 md:aspect-3/4 md:w-[30%] lg:w-[23%]"
+                        ></div>
+                    }
+                } @else {
+                    @for (card of cards(); track card.id) {
+                        <a
+                            [routerLink]="['/catalog']"
+                            [queryParams]="{ cat: card.id }"
+                            class="group relative block aspect-4/5 w-[45%] shrink-0 snap-start overflow-hidden rounded-2xl bg-gray-100 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-300 md:aspect-3/4 md:w-[30%] lg:w-[23%]"
+                        >
+                            @if (card.image) {
+                                <img
+                                    [src]="card.image"
+                                    [alt]="card.name"
+                                    loading="lazy"
+                                    draggable="false"
+                                    class="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transition-none"
+                                />
+                            } @else {
+                                <div class="flex h-full w-full items-center justify-center">
+                                    <span
+                                        class="icon-[mdi--image-outline] size-12 text-gray-300"
+                                    ></span>
+                                </div>
+                            }
+
+                            <!-- Degradado morado de la marca para que el nombre se lea sobre cualquier foto -->
+                            <div
+                                class="absolute inset-x-0 bottom-0 bg-linear-to-t from-(--colorsito)/80 via-(--colorsito)/20 to-transparent px-4 pb-4 pt-20"
+                            >
+                                <h3
+                                    class="text-lg font-semibold leading-tight text-white! md:text-xl"
+                                >
+                                    {{ card.name }}
+                                </h3>
+                                <span
+                                    class="mt-1 inline-flex items-center gap-1 text-xs text-white/80 transition-colors duration-200 group-hover:text-white"
+                                >
+                                    Ver productos
+                                    <span
+                                        class="icon-[mdi--arrow-right] size-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
+                                    ></span>
+                                </span>
+                            </div>
+                        </a>
+                    }
+                }
+            </div>
+        </div>
+    </section>
+}

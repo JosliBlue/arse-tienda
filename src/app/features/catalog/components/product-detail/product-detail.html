@@ -9,7 +9,10 @@
             <nav class="mb-6 flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap text-sm text-gray-400">
                 <a routerLink="/" class="transition-colors hover:text-gray-600">Principal</a>
                 <span>/</span>
-                <a routerLink="/catalog" class="transition-colors hover:text-gray-600"
+                <a
+                    routerLink="/catalog"
+                    [queryParams]="lastCatalogParams()"
+                    class="transition-colors hover:text-gray-600"
                     >Colección</a
                 >
                 <span>/</span>
@@ -191,6 +194,7 @@
         <p class="mt-4 text-lg text-gray-500">Producto no encontrado</p>
         <a
             routerLink="/catalog"
+            [queryParams]="lastCatalogParams()"
             class="mt-4 text-sm transition-colors hover:underline"
             style="color: var(--colorsito)"
         >

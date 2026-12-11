@@ -5,6 +5,7 @@ import { CurrencyPipe } from '@angular/common';
 import { catchError, map, of, switchMap } from 'rxjs';
 import { ProductService } from '@src/app/shared/services/product.service';
 import { CategoryService } from '@src/app/shared/services/category.service';
+import { CatalogFilterService } from '@src/app/shared/services/catalog-filter.service';
 import { Category } from '@src/app/shared/interfaces/category.interface';
 import {
     Product,
@@ -30,6 +31,9 @@ export class ProductDetail implements OnInit {
     private readonly productService = inject(ProductService);
     private readonly categoryService = inject(CategoryService);
     private readonly destroyRef = inject(DestroyRef);
+
+    /** Filtros con los que se dejó el catálogo, para volver a él igual. */
+    readonly lastCatalogParams = inject(CatalogFilterService).lastParams;
 
     product = signal<Product | null>(null);
     categoryName = signal('');

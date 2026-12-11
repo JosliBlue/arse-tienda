@@ -44,3 +44,38 @@ export function getDiscountPrice(product: Product, variant: ProductVariant | nul
 export function hasValidDiscount(price: number, discountPrice: number | null): boolean {
     return discountPrice !== null && discountPrice < price;
 }
+
+/** Porcentaje de descuento redondeado; 0 si no hay un descuento válido. */
+export function getDiscountPercentage(price: number, discountPrice: number | null): number {
+    if (discountPrice === null || price <= 0 || !hasValidDiscount(price, discountPrice)) return 0;
+    return Math.round(((price - discountPrice) / price) * 100);
+}
+
+/** Precio que realmente paga el cliente: el de descuento si es válido, si no el normal. */
+export function getEffectivePrice(price: number, discountPrice: number | null): number {
+    return discountPrice !== null && hasValidDiscount(price, discountPrice) ? discountPrice : price;
+}
+
+export interface ProductPricing {
+    price: number;
+    discountPrice: number | null;
+    hasDiscount: boolean;
+    effectivePrice: number;
+    discountPercentage: number;
+}
+
+/** Precios tal como los muestra la tarjeta del catálogo (variante por defecto). */
+export function getProductPricing(
+    product: Product,
+    variant: ProductVariant | null = getDefaultVariant(product),
+): ProductPricing {
+    const price = getPrice(product, variant);
+    const discountPrice = getDiscountPrice(product, variant);
+    return {
+        price,
+        discountPrice,
+        hasDiscount: hasValidDiscount(price, discountPrice),
+        effectivePrice: getEffectivePrice(price, discountPrice),
+        discountPercentage: getDiscountPercentage(price, discountPrice),
+    };
+}

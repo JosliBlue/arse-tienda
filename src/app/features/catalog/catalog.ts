@@ -1,5 +1,18 @@
-import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
+import {
+    Component,
+    DestroyRef,
+    ElementRef,
+    Injector,
+    OnInit,
+    afterNextRender,
+    computed,
+    effect,
+    inject,
+    signal,
+    viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { ProductService } from '@src/app/shared/services/product.service';
 import { CategoryService } from '@src/app/shared/services/category.service';
@@ -8,16 +21,39 @@ import { Product } from '@src/app/shared/interfaces/product.interface';
 import { Category } from '@src/app/shared/interfaces/category.interface';
 import { ProductCard } from '@src/app/features/catalog/components/product-card/product-card';
 import { Pagination } from '@src/app/features/catalog/components/pagination/pagination';
-import { isProductAvailable } from '@src/app/shared/utils/product.utils';
+import {
+    ProductPricing,
+    getProductPricing,
+    isProductAvailable,
+} from '@src/app/shared/utils/product.utils';
+
+export type SortOption = 'newest' | 'price-asc' | 'price-desc' | 'discount';
+
+interface PricedProduct {
+    product: Product;
+    pricing: ProductPricing;
+}
+
+const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
+    { value: 'newest', label: 'Recién llegados' },
+    { value: 'price-asc', label: 'Precio: menor a mayor' },
+    { value: 'price-desc', label: 'Precio: mayor a menor' },
+    { value: 'discount', label: 'Mayor descuento' },
+];
 
 @Component({
     selector: 'app-catalog',
-    imports: [ProductCard, Pagination],
+    imports: [ProductCard, Pagination, NgTemplateOutlet],
     templateUrl: './catalog.html',
     styleUrl: './catalog.css',
+    host: {
+        '(document:keydown.escape)': 'closeFilters()',
+        '(window:resize)': 'onResize()',
+    },
 })
 export class Catalog implements OnInit {
     readonly pageSize = 18;
+    readonly sortOptions = SORT_OPTIONS;
 
     private readonly productService = inject(ProductService);
     private readonly categoryService = inject(CategoryService);
@@ -25,34 +61,61 @@ export class Catalog implements OnInit {
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
     private readonly catalogFilter = inject(CatalogFilterService);
+    private readonly injector = inject(Injector);
+
+    private readonly filterPanel = viewChild<ElementRef<HTMLElement>>('filterPanel');
+    private readonly filterButton = viewChild<ElementRef<HTMLElement>>('filterButton');
 
     products = signal<Product[]>([]);
     categories = signal<Category[]>([]);
     selectedCategoryId = signal<string | null>(null);
     searchQuery = signal('');
+    sort = signal<SortOption>('newest');
     loading = signal(true);
     error = signal(false);
     /** Página pedida en la URL (entero >= 1); se ajusta al rango real en currentPage. */
     page = signal(1);
+    /** Panel de filtros en celular. */
+    filtersOpen = signal(false);
+
+    /** Precio calculado una sola vez por producto (el mismo que muestra la tarjeta). */
+    private readonly pricedProducts = computed<PricedProduct[]>(() =>
+        this.products().map((product) => ({ product, pricing: getProductPricing(product) })),
+    );
 
     filteredProducts = computed(() => {
-        let result = this.products();
         const catId = this.selectedCategoryId();
         const query = this.searchQuery().toLowerCase().trim();
 
-        if (catId) {
-            result = result.filter((p) => p.category_id === catId);
+        const result = this.pricedProducts().filter(({ product }) => {
+            if (!isProductAvailable(product)) return false;
+            if (catId && product.category_id !== catId) return false;
+            if (
+                query &&
+                !product.name.toLowerCase().includes(query) &&
+                !product.tags?.some((t) => t.toLowerCase().includes(query))
+            ) {
+                return false;
+            }
+            return true;
+        });
+
+        // Firestore ya entrega los productos por created_at desc ("Recién llegados").
+        // sort() es estable, así que los empates conservan ese orden.
+        switch (this.sort()) {
+            case 'price-asc':
+                result.sort((a, b) => a.pricing.effectivePrice - b.pricing.effectivePrice);
+                break;
+            case 'price-desc':
+                result.sort((a, b) => b.pricing.effectivePrice - a.pricing.effectivePrice);
+                break;
+            case 'discount':
+                // Sin descuento = 0 %, así que quedan al final.
+                result.sort((a, b) => b.pricing.discountPercentage - a.pricing.discountPercentage);
+                break;
         }
 
-        if (query) {
-            result = result.filter(
-                (p) =>
-                    p.name.toLowerCase().includes(query) ||
-                    p.tags?.some((t) => t.toLowerCase().includes(query)),
-            );
-        }
-
-        return result.filter(isProductAvailable);
+        return result.map(({ product }) => product);
     });
 
     totalPages = computed(() =>
@@ -66,11 +129,31 @@ export class Catalog implements OnInit {
         return this.filteredProducts().slice(start, start + this.pageSize);
     });
 
+    /** Filtros del panel (sin contar la búsqueda), para el contador del botón "Filtrar". */
+    activeFilterCount = computed(
+        () =>
+            (this.selectedCategoryId() ? 1 : 0) +
+            (this.sort() !== 'newest' ? 1 : 0),
+    );
+
+    hasActiveFilters = computed(
+        () => this.activeFilterCount() > 0 || this.searchQuery().trim() !== '',
+    );
+
+    constructor() {
+        // Bloquea el scroll de la página mientras el panel de filtros está abierto.
+        effect(() => {
+            document.body.style.overflow = this.filtersOpen() ? 'hidden' : '';
+        });
+        this.destroyRef.onDestroy(() => (document.body.style.overflow = ''));
+    }
+
     ngOnInit(): void {
-        // Los filtros viven en la URL (?cat=...&q=...&page=...) para que al volver atrás se conserven.
+        // Los filtros viven en la URL para que al volver atrás se conserven.
         this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
             this.selectedCategoryId.set(params.get('cat'));
             this.searchQuery.set(params.get('q') ?? '');
+            this.sort.set(this.parseSort(params.get('sort')));
             this.page.set(this.parsePage(params.get('page')));
             this.catalogFilter.lastParams.set(this.buildQueryParams());
         });
@@ -102,15 +185,24 @@ export class Catalog implements OnInit {
 
     selectCategory(categoryId: string | null): void {
         this.selectedCategoryId.set(categoryId);
-        this.page.set(1);
-        this.syncFiltersToUrl();
+        this.onFiltersChanged();
     }
 
     onSearch(event: Event): void {
-        const value = (event.target as HTMLInputElement).value;
-        this.searchQuery.set(value);
-        this.page.set(1);
-        this.syncFiltersToUrl();
+        this.searchQuery.set((event.target as HTMLInputElement).value);
+        this.onFiltersChanged();
+    }
+
+    onSortChange(event: Event): void {
+        this.sort.set(this.parseSort((event.target as HTMLSelectElement).value));
+        this.onFiltersChanged();
+    }
+
+    clearFilters(): void {
+        this.selectedCategoryId.set(null);
+        this.searchQuery.set('');
+        this.sort.set('newest');
+        this.onFiltersChanged();
     }
 
     goToPage(page: number): void {
@@ -119,10 +211,44 @@ export class Catalog implements OnInit {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    openFilters(): void {
+        this.filtersOpen.set(true);
+        // Espera a que el panel deje de estar inert para poder enfocarlo.
+        afterNextRender(() => this.filterPanel()?.nativeElement.focus(), {
+            injector: this.injector,
+        });
+    }
+
+    closeFilters(): void {
+        if (!this.filtersOpen()) return;
+        this.filtersOpen.set(false);
+        this.filterButton()?.nativeElement.focus();
+    }
+
+    onResize(): void {
+        // El panel solo existe en celular; si la ventana crece, se cierra.
+        if (this.filtersOpen() && window.matchMedia('(min-width: 768px)').matches) {
+            this.filtersOpen.set(false);
+        }
+    }
+
+    /** Mismo estilo que los chips de categoría. */
+    chipClass(active: boolean): string {
+        return active
+            ? 'text-white shadow-md'
+            : 'bg-white text-gray-600 border border-gray-300 hover:border-gray-400';
+    }
+
     getCategoryName(categoryId: string | null): string {
         if (!categoryId) return '';
         const cat = this.categories().find((c) => c.id === categoryId);
         return cat?.name ?? '';
+    }
+
+    /** Cualquier cambio de filtro u orden vuelve a la página 1. */
+    private onFiltersChanged(): void {
+        this.page.set(1);
+        this.syncFiltersToUrl();
     }
 
     private buildQueryParams(): Params {
@@ -132,6 +258,7 @@ export class Catalog implements OnInit {
         const q = this.searchQuery();
         if (cat) params['cat'] = cat;
         if (q.trim()) params['q'] = q;
+        if (this.sort() !== 'newest') params['sort'] = this.sort();
         if (this.page() > 1) params['page'] = this.page();
         return params;
     }
@@ -144,10 +271,15 @@ export class Catalog implements OnInit {
             queryParams: {
                 cat: params['cat'] ?? null,
                 q: params['q'] ?? null,
+                sort: params['sort'] ?? null,
                 page: params['page'] ?? null,
             },
             replaceUrl: true,
         });
+    }
+
+    private parseSort(value: string | null): SortOption {
+        return SORT_OPTIONS.find((o) => o.value === value)?.value ?? 'newest';
     }
 
     /** Valores inválidos (texto, 0, negativos, decimales) cuentan como página 1. */

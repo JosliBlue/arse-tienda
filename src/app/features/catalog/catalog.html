@@ -7,52 +7,70 @@
         </div>
 
         <!-- Filtros -->
-        <div class="mb-8 flex min-w-0 flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <!-- Búsqueda -->
-            <div class="relative w-full md:w-80">
-                <span
-                    class="icon-[mdi--magnify] absolute left-3 top-1/2 -translate-y-1/2 size-5 text-gray-400"
-                ></span>
-                <input
-                    type="text"
-                    placeholder="Buscar productos..."
-                    [value]="searchQuery()"
-                    (input)="onSearch($event)"
-                    class="w-full rounded-full border border-gray-300 bg-white py-2.5 pl-10 pr-4 text-sm text-gray-700 outline-none transition-all duration-200 focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
-                />
+        <div class="mb-8 flex flex-col gap-4">
+            <div
+                class="flex min-w-0 flex-col gap-4 md:flex-row md:items-center md:justify-between"
+            >
+                <div class="flex w-full flex-col gap-3 md:w-80 md:shrink-0">
+                    <!-- Búsqueda -->
+                    <div class="relative min-w-0">
+                        <span
+                            class="icon-[mdi--magnify] absolute left-3 top-1/2 -translate-y-1/2 size-5 text-gray-400"
+                        ></span>
+                        <input
+                            type="text"
+                            placeholder="Buscar productos..."
+                            aria-label="Buscar productos"
+                            [value]="searchQuery()"
+                            (input)="onSearch($event)"
+                            class="w-full rounded-full border border-gray-300 bg-white py-2.5 pl-10 pr-4 text-sm text-gray-700 outline-none transition-all duration-200 focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
+                        />
+                    </div>
+
+                    <!-- Botón "Filtrar" (solo celular, debajo del buscador) -->
+                    <button
+                        #filterButton
+                        type="button"
+                        (click)="openFilters()"
+                        aria-haspopup="dialog"
+                        [attr.aria-expanded]="filtersOpen()"
+                        class="relative flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-all duration-200 hover:border-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-100 md:hidden"
+                    >
+                        <span class="icon-[mdi--tune-variant] size-4.5"></span>
+                        Filtrar
+                        @if (activeFilterCount() > 0) {
+                            <span
+                                class="flex size-5 items-center justify-center rounded-full text-xs font-semibold text-white"
+                                style="background-color: var(--colorsito)"
+                            >
+                                {{ activeFilterCount() }}
+                                <span class="sr-only">filtros activos</span>
+                            </span>
+                        }
+                    </button>
+                </div>
+
+                <div class="hidden min-w-0 items-center gap-4 md:flex">
+                    <!-- Categorías (en celular están dentro del panel "Filtrar") -->
+                    <div class="flex min-w-0 gap-2 overflow-x-auto pb-1 no-scrollbar">
+                        <ng-container *ngTemplateOutlet="categoryChips" />
+                    </div>
+
+                    <!-- Ordenar (escritorio) -->
+                    <div class="shrink-0 pb-1">
+                        <ng-container
+                            *ngTemplateOutlet="sortSelect; context: { id: 'sort-desktop' }"
+                        />
+                    </div>
+                </div>
             </div>
 
-            <!-- Categorías -->
-            <div class="flex min-w-0 gap-2 overflow-x-auto pb-1 no-scrollbar">
-                <button
-                    (click)="selectCategory(null)"
-                    class="shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-all duration-200"
-                    [class]="
-                        selectedCategoryId() === null
-                            ? 'text-white shadow-md'
-                            : 'bg-white text-gray-600 border border-gray-300 hover:border-gray-400'
-                    "
-                    [style.background-color]="selectedCategoryId() === null ? 'var(--colorsito)' : ''"
-                >
-                    Todos
-                </button>
-                @for (cat of categories(); track cat.id) {
-                    <button
-                        (click)="selectCategory(cat.id)"
-                        class="shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-all duration-200"
-                        [class]="
-                            selectedCategoryId() === cat.id
-                                ? 'text-white shadow-md'
-                                : 'bg-white text-gray-600 border border-gray-300 hover:border-gray-400'
-                        "
-                        [style.background-color]="
-                            selectedCategoryId() === cat.id ? 'var(--colorsito)' : ''
-                        "
-                    >
-                        {{ cat.name }}
-                    </button>
-                }
-            </div>
+            <!-- Limpiar filtros -->
+            @if (hasActiveFilters()) {
+                <div class="-mt-2 flex justify-end">
+                    <ng-container *ngTemplateOutlet="clearButton; context: { extra: '' }" />
+                </div>
+            }
         </div>
 
         <!-- Loading -->
@@ -73,6 +91,11 @@
                 <span class="icon-[mdi--magnify-close] size-16 text-gray-300"></span>
                 <p class="mt-4 text-lg text-gray-500">No se encontraron productos</p>
                 <p class="mt-1 text-sm text-gray-400">Intenta con otros filtros o búsqueda</p>
+                @if (hasActiveFilters()) {
+                    <div class="mt-4">
+                        <ng-container *ngTemplateOutlet="clearButton; context: { extra: '' }" />
+                    </div>
+                }
             </div>
         } @else {
             <!-- Grid de productos -->
@@ -106,3 +129,142 @@
         }
     </div>
 </section>
+
+<!-- Panel de filtros (celular). Al abrir se hace visible al instante (sin duración) para poder enfocarlo; al cerrar espera a que termine la animación.
+     Las clases de "cerrado" van también fijas en el HTML para que no haya animación al cargar la página. -->
+<div
+    class="invisible fixed inset-0 z-60 transition-[visibility] duration-300 motion-reduce:transition-none md:hidden"
+    [class.invisible]="!filtersOpen()"
+    [class.duration-300]="!filtersOpen()"
+    [class.duration-0]="filtersOpen()"
+    inert
+    [attr.inert]="filtersOpen() ? null : ''"
+>
+    <div
+        class="absolute inset-0 bg-black/40 opacity-0 transition-opacity duration-300 motion-reduce:transition-none"
+        [class.opacity-0]="!filtersOpen()"
+        (click)="closeFilters()"
+    ></div>
+
+    <div
+        #filterPanel
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="filters-title"
+        tabindex="-1"
+        class="absolute inset-x-0 bottom-0 flex max-h-[85dvh] translate-y-full flex-col rounded-t-2xl bg-white shadow-xl outline-none transition-transform duration-300 ease-out motion-reduce:transition-none"
+        [class.translate-y-full]="!filtersOpen()"
+    >
+        <!-- Cabecera -->
+        <div class="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+            <h3 id="filters-title" class="text-lg font-semibold">Filtrar y ordenar</h3>
+            <button
+                type="button"
+                (click)="closeFilters()"
+                aria-label="Cerrar filtros"
+                class="flex cursor-pointer items-center rounded-full p-1 text-gray-500 transition-colors duration-200 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-100"
+            >
+                <span class="icon-[mdi--close] size-5"></span>
+            </button>
+        </div>
+
+        <!-- Contenido -->
+        <div class="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+            <div>
+                <p class="mb-3 text-sm font-medium text-gray-900">Categorías</p>
+                <div class="flex flex-wrap gap-2">
+                    <ng-container *ngTemplateOutlet="categoryChips" />
+                </div>
+            </div>
+
+            <div>
+                <label for="sort-mobile" class="mb-3 block text-sm font-medium text-gray-900">
+                    Ordenar por
+                </label>
+                <ng-container *ngTemplateOutlet="sortSelect; context: { id: 'sort-mobile' }" />
+            </div>
+        </div>
+
+        <!-- Acciones -->
+        <div class="flex items-center gap-3 border-t border-gray-200 px-5 py-4">
+            <button
+                type="button"
+                (click)="clearFilters()"
+                [disabled]="!hasActiveFilters()"
+                class="cursor-pointer rounded-full px-4 py-2.5 text-sm font-medium text-gray-600 transition-colors duration-200 hover:text-gray-900 disabled:cursor-default disabled:text-gray-300"
+            >
+                Limpiar
+            </button>
+            <button
+                type="button"
+                (click)="closeFilters()"
+                class="flex-1 cursor-pointer rounded-full px-4 py-2.5 text-sm font-medium text-white shadow-md transition-opacity duration-200 hover:opacity-90"
+                style="background-color: var(--colorsito)"
+            >
+                Ver {{ filteredProducts().length }}
+                {{ filteredProducts().length === 1 ? 'producto' : 'productos' }}
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== Plantillas reutilizadas en escritorio y en el panel del celular ===== -->
+
+<ng-template #categoryChips>
+    <button
+        type="button"
+        (click)="selectCategory(null)"
+        [attr.aria-pressed]="selectedCategoryId() === null"
+        class="shrink-0 cursor-pointer rounded-full px-4 py-2 text-sm font-medium transition-all duration-200"
+        [class]="chipClass(selectedCategoryId() === null)"
+        [style.background-color]="selectedCategoryId() === null ? 'var(--colorsito)' : ''"
+    >
+        Todos
+    </button>
+    @for (cat of categories(); track cat.id) {
+        <button
+            type="button"
+            (click)="selectCategory(cat.id)"
+            [attr.aria-pressed]="selectedCategoryId() === cat.id"
+            class="shrink-0 cursor-pointer rounded-full px-4 py-2 text-sm font-medium transition-all duration-200"
+            [class]="chipClass(selectedCategoryId() === cat.id)"
+            [style.background-color]="selectedCategoryId() === cat.id ? 'var(--colorsito)' : ''"
+        >
+            {{ cat.name }}
+        </button>
+    }
+</ng-template>
+
+<ng-template #sortSelect let-id="id">
+    <div class="relative">
+        <select
+            [id]="id"
+            [attr.aria-label]="id === 'sort-desktop' ? 'Ordenar por' : null"
+            (change)="onSortChange($event)"
+            class="w-full cursor-pointer appearance-none rounded-full border border-gray-300 bg-white py-2 pl-4 pr-10 text-sm text-gray-700 outline-none transition-all duration-200 hover:border-gray-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
+        >
+            @for (option of sortOptions; track option.value) {
+                <option [value]="option.value" [selected]="sort() === option.value">
+                    {{ option.label }}
+                </option>
+            }
+        </select>
+        <span
+            class="icon-[mdi--chevron-down] pointer-events-none absolute right-3 top-1/2 size-5 -translate-y-1/2 text-gray-400"
+        ></span>
+    </div>
+</ng-template>
+
+<ng-template #clearButton let-extra="extra">
+    <button
+        type="button"
+        (click)="clearFilters()"
+        class="group relative cursor-pointer pb-0.5 text-sm text-gray-500 transition-colors duration-200 hover:text-(--colorsito) motion-reduce:transition-none"
+        [class]="extra"
+    >
+        Limpiar filtros
+        <span
+            class="absolute inset-x-0 bottom-0 h-px origin-center scale-x-0 bg-(--colorsito) transition-transform duration-200 group-hover:scale-x-100 motion-reduce:transition-none"
+        ></span>
+    </button>
+</ng-template>

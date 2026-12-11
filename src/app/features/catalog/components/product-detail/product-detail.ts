@@ -14,6 +14,7 @@ import {
 } from '@src/app/shared/interfaces/product.interface';
 import {
     getDefaultVariant,
+    getDiscountPercentage,
     getDiscountPrice,
     getPrice,
     hasValidDiscount,
@@ -160,8 +161,6 @@ export class ProductDetail implements OnInit {
     }
 
     get discountPercentage(): number {
-        const discountPrice = this.currentDiscountPrice;
-        if (discountPrice === null || !this.currentPrice) return 0;
-        return Math.round(((this.currentPrice - discountPrice) / this.currentPrice) * 100);
+        return getDiscountPercentage(this.currentPrice, this.currentDiscountPrice);
     }
 }

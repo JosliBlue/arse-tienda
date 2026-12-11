@@ -1,0 +1,55 @@
+<nav aria-label="Paginación" class="flex items-center justify-center gap-6 text-base sm:gap-10">
+    @if (currentPage() > 1) {
+        <button
+            type="button"
+            (click)="goTo(currentPage() - 1)"
+            aria-label="Página anterior"
+            class="group flex cursor-pointer items-center rounded-sm text-gray-900 outline-none transition-colors duration-200 hover:text-(--colorsito) focus-visible:text-(--colorsito) focus-visible:ring-2 focus-visible:ring-violet-200 motion-reduce:transition-none"
+        >
+            <span
+                class="icon-[mdi--chevron-left] size-5 transition-transform duration-200 group-hover:-translate-x-0.5 group-focus-visible:-translate-x-0.5 motion-reduce:transition-none"
+            ></span>
+        </button>
+    }
+
+    @for (item of pages(); track $index) {
+        @if (item === 'ellipsis') {
+            <span class="text-gray-900" aria-hidden="true">…</span>
+        } @else if (item === currentPage()) {
+            <span
+                aria-current="page"
+                [attr.aria-label]="'Página ' + item"
+                class="relative cursor-default px-1 pb-1 text-gray-500"
+            >
+                {{ item }}
+                <span class="absolute inset-x-0 bottom-0 h-px bg-gray-900"></span>
+            </span>
+        } @else {
+            <button
+                type="button"
+                (click)="goTo(item)"
+                [attr.aria-label]="'Página ' + item"
+                class="group relative cursor-pointer px-1 pb-1 text-gray-900 outline-none transition-colors duration-200 hover:text-(--colorsito) focus-visible:text-(--colorsito) motion-reduce:transition-none"
+            >
+                {{ item }}
+                <!-- Subrayado que crece desde el centro -->
+                <span
+                    class="absolute inset-x-0 bottom-0 h-px origin-center scale-x-0 bg-(--colorsito) transition-transform duration-200 group-hover:scale-x-100 group-focus-visible:scale-x-100 motion-reduce:transition-none"
+                ></span>
+            </button>
+        }
+    }
+
+    @if (currentPage() < totalPages()) {
+        <button
+            type="button"
+            (click)="goTo(currentPage() + 1)"
+            aria-label="Página siguiente"
+            class="group flex cursor-pointer items-center rounded-sm text-gray-900 outline-none transition-colors duration-200 hover:text-(--colorsito) focus-visible:text-(--colorsito) focus-visible:ring-2 focus-visible:ring-violet-200 motion-reduce:transition-none"
+        >
+            <span
+                class="icon-[mdi--chevron-right] size-5 transition-transform duration-200 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5 motion-reduce:transition-none"
+            ></span>
+        </button>
+    }
+</nav>

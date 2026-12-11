@@ -79,13 +79,24 @@
             <div
                 class="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6 lg:gap-8 animate-fade-in"
             >
-                @for (product of filteredProducts(); track product.id) {
+                @for (product of paginatedProducts(); track product.id) {
                     <app-product-card
                         [product]="product"
                         [categoryName]="getCategoryName(product.category_id)"
                     />
                 }
             </div>
+
+            <!-- Paginación -->
+            @if (totalPages() > 1) {
+                <div class="mt-10">
+                    <app-pagination
+                        [currentPage]="currentPage()"
+                        [totalPages]="totalPages()"
+                        (pageChange)="goToPage($event)"
+                    />
+                </div>
+            }
 
             <!-- Contador -->
             <p class="mt-8 text-center text-sm text-gray-400">

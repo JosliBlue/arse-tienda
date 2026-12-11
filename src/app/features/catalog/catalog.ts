@@ -13,7 +13,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
-import { ActivatedRoute, Params, Router } from '@angular/router';
+import { ActivatedRoute, NavigationStart, Params, Router } from '@angular/router';
+import { filter } from 'rxjs';
 import { ProductService } from '@src/app/shared/services/product.service';
 import { CategoryService } from '@src/app/shared/services/category.service';
 import { CatalogFilterService } from '@src/app/shared/services/catalog-filter.service';
@@ -27,7 +28,7 @@ import {
     isProductAvailable,
 } from '@src/app/shared/utils/product.utils';
 
-export type SortOption = 'newest' | 'price-asc' | 'price-desc' | 'discount';
+export type SortOption = 'newest' | 'price-asc' | 'price-desc';
 
 interface PricedProduct {
     product: Product;
@@ -38,7 +39,6 @@ const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
     { value: 'newest', label: 'Recién llegados' },
     { value: 'price-asc', label: 'Precio: menor a mayor' },
     { value: 'price-desc', label: 'Precio: mayor a menor' },
-    { value: 'discount', label: 'Mayor descuento' },
 ];
 
 @Component({
@@ -109,10 +109,6 @@ export class Catalog implements OnInit {
             case 'price-desc':
                 result.sort((a, b) => b.pricing.effectivePrice - a.pricing.effectivePrice);
                 break;
-            case 'discount':
-                // Sin descuento = 0 %, así que quedan al final.
-                result.sort((a, b) => b.pricing.discountPercentage - a.pricing.discountPercentage);
-                break;
         }
 
         return result.map(({ product }) => product);
@@ -140,7 +136,26 @@ export class Catalog implements OnInit {
         () => this.activeFilterCount() > 0 || this.searchQuery().trim() !== '',
     );
 
+    /**
+     * Solo se recupera el scroll al volver con "atrás" del navegador o con los enlaces del
+     * detalle ("Colección" / "Volver al catálogo"). Desde el header se entra arriba del todo.
+     */
+    private restoreScroll = (() => {
+        const nav = this.router.currentNavigation();
+        return nav?.trigger === 'popstate' || !!nav?.extras.state?.['restoreScroll'];
+    })();
+
     constructor() {
+        // Guarda dónde estaba el usuario al empezar cualquier navegación (p. ej. a un producto).
+        // Se hace en NavigationStart porque al destruir el componente la página ya se encogió
+        // y window.scrollY vale 0.
+        this.router.events
+            .pipe(
+                filter((event) => event instanceof NavigationStart),
+                takeUntilDestroyed(),
+            )
+            .subscribe(() => this.catalogFilter.saveScroll(this.scrollKey(), window.scrollY));
+
         // Bloquea el scroll de la página mientras el panel de filtros está abierto.
         effect(() => {
             document.body.style.overflow = this.filtersOpen() ? 'hidden' : '';
@@ -149,6 +164,8 @@ export class Catalog implements OnInit {
     }
 
     ngOnInit(): void {
+        if (!this.restoreScroll) window.scrollTo({ top: 0, behavior: 'instant' });
+
         // Los filtros viven en la URL para que al volver atrás se conserven.
         this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
             this.selectedCategoryId.set(params.get('cat'));
@@ -166,6 +183,7 @@ export class Catalog implements OnInit {
                     this.products.set(products);
                     this.error.set(false);
                     this.loading.set(false);
+                    this.restoreScrollOnce();
                 },
                 error: (err) => {
                     console.error('Error cargando productos', err);
@@ -191,6 +209,10 @@ export class Catalog implements OnInit {
     onSearch(event: Event): void {
         this.searchQuery.set((event.target as HTMLInputElement).value);
         this.onFiltersChanged();
+    }
+
+    onCategorySelect(event: Event): void {
+        this.selectCategory((event.target as HTMLSelectElement).value || null);
     }
 
     onSortChange(event: Event): void {
@@ -243,6 +265,24 @@ export class Catalog implements OnInit {
         if (!categoryId) return '';
         const cat = this.categories().find((c) => c.id === categoryId);
         return cat?.name ?? '';
+    }
+
+    /**
+     * Los productos llegan de Firestore después de navegar, así que el scroll se recupera
+     * cuando ya están pintados (si se hiciera antes, la página aún no tendría altura).
+     */
+    private restoreScrollOnce(): void {
+        if (!this.restoreScroll) return;
+        this.restoreScroll = false;
+        const y = this.catalogFilter.takeScroll(this.scrollKey());
+        if (y === null) return;
+        afterNextRender(() => window.scrollTo({ top: y, behavior: 'instant' }), {
+            injector: this.injector,
+        });
+    }
+
+    private scrollKey(): string {
+        return JSON.stringify(this.buildQueryParams());
     }
 
     /** Cualquier cambio de filtro u orden vuelve a la página 1. */

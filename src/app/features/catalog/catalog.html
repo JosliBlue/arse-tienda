@@ -50,14 +50,31 @@
                     </button>
                 </div>
 
-                <div class="hidden min-w-0 items-center gap-4 md:flex">
-                    <!-- Categorías (en celular están dentro del panel "Filtrar") -->
-                    <div class="flex min-w-0 gap-2 overflow-x-auto pb-1 no-scrollbar">
-                        <ng-container *ngTemplateOutlet="categoryChips" />
+                <div class="hidden min-w-0 items-center gap-3 md:flex">
+                    <!-- Categoría (escritorio; en celular está dentro del panel "Filtrar") -->
+                    <div class="relative min-w-0 shrink-0">
+                        <label for="category-desktop" class="sr-only">Categoría</label>
+                        <select
+                            id="category-desktop"
+                            (change)="onCategorySelect($event)"
+                            class="w-full max-w-64 cursor-pointer appearance-none truncate rounded-full border border-gray-300 bg-white py-2 pl-4 pr-10 text-sm text-gray-700 outline-none transition-all duration-200 hover:border-gray-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
+                        >
+                            <option value="" [selected]="selectedCategoryId() === null">
+                                Toda la colección
+                            </option>
+                            @for (cat of categories(); track cat.id) {
+                                <option [value]="cat.id" [selected]="selectedCategoryId() === cat.id">
+                                    {{ cat.name }}
+                                </option>
+                            }
+                        </select>
+                        <span
+                            class="icon-[mdi--chevron-down] pointer-events-none absolute right-3 top-1/2 size-5 -translate-y-1/2 text-gray-400"
+                        ></span>
                     </div>
 
                     <!-- Ordenar (escritorio) -->
-                    <div class="shrink-0 pb-1">
+                    <div class="shrink-0">
                         <ng-container
                             *ngTemplateOutlet="sortSelect; context: { id: 'sort-desktop' }"
                         />

@@ -12,6 +12,7 @@
                 <a
                     routerLink="/catalog"
                     [queryParams]="lastCatalogParams()"
+                    [state]="{ restoreScroll: true }"
                     class="transition-colors hover:text-gray-600"
                     >Colección</a
                 >
@@ -195,6 +196,7 @@
         <a
             routerLink="/catalog"
             [queryParams]="lastCatalogParams()"
+            [state]="{ restoreScroll: true }"
             class="mt-4 text-sm transition-colors hover:underline"
             style="color: var(--colorsito)"
         >

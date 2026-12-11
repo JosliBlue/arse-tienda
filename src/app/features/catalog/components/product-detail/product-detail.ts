@@ -57,6 +57,8 @@ export class ProductDetail implements OnInit {
                 map((params) => params.get('id')),
                 switchMap((id) => {
                     this.loading.set(true);
+                    // Cada producto se abre desde arriba (el catálogo pudo quedar scrolleado).
+                    window.scrollTo({ top: 0, behavior: 'instant' });
                     if (!id) return of(undefined);
                     return this.productService.getProductById(id).pipe(
                         catchError((err) => {

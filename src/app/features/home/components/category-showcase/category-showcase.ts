@@ -2,10 +2,12 @@ import {
     Component,
     DestroyRef,
     ElementRef,
+    TransferState,
     afterNextRender,
     computed,
     inject,
     input,
+    makeStateKey,
     viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -22,6 +24,9 @@ interface CategoryCard {
 const AUTO_SCROLL_MS = 3500;
 /** Tiempo sin avanzar después de que el usuario lo mueve (dedo, flechas, foco). */
 const RESUME_AFTER_MS = 4000;
+
+/** El servidor elige el número al azar y el navegador lo reutiliza, para que la foto no cambie. */
+const SEED_KEY = makeStateKey<number>('category-showcase-seed');
 
 @Component({
     selector: 'app-category-showcase',
@@ -43,6 +48,7 @@ export class CategoryShowcase {
      * Se elige una vez por carga de página, así la foto no cambia con cada actualización.
      */
     private readonly randomProductByCategory = new Map<string, string>();
+    private readonly seed = this.getSeed();
 
     /**
      * Foto de cada categoría: SIEMPRE la propia de la categoría si la tiene; si no, la primera
@@ -145,9 +151,16 @@ export class CategoryShowcase {
         this.pausedUntil = Date.now() + RESUME_AFTER_MS;
     }
 
+    private getSeed(): number {
+        const transferState = inject(TransferState);
+        const seed = transferState.get(SEED_KEY, Math.random());
+        transferState.set(SEED_KEY, seed);
+        return seed;
+    }
+
     private randomProductImage(categoryId: string, products: Product[]): string | null {
         const candidates = products.filter(
-            (p) => p.category_id === categoryId && p.images?.[0]?.url,
+            (p) => p.category_id === categoryId && p.images?.[0]?.url
         );
         if (candidates.length === 0) return null;
 
@@ -155,7 +168,7 @@ export class CategoryShowcase {
         const chosenId = this.randomProductByCategory.get(categoryId);
         let chosen = candidates.find((p) => p.id === chosenId);
         if (!chosen) {
-            chosen = candidates[Math.floor(Math.random() * candidates.length)];
+            chosen = candidates[Math.floor(this.seed * candidates.length)];
             this.randomProductByCategory.set(categoryId, chosen.id);
         }
         return chosen.images[0].url;

@@ -2,7 +2,21 @@
   command = "npm run build"
   publish = "dist/ArseTienda/browser"
 
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+# Las páginas las genera la función de SSR (@netlify/angular-runtime), que Netlify activa sola
+# al detectar Angular. Ya no hace falta redirigir todo a index.html.
+
+# El nombre de estos archivos cambia en cada versión, así que se pueden guardar para siempre.
+[[headers]]
+  for = "/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*.css"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/Hero/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"

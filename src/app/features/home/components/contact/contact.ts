@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { SITE, whatsappUrl } from '@src/app/shared/config/site.config';
 import { Info } from '@src/app/features/home/components/contact/info.interface';
 
 @Component({
@@ -13,10 +14,16 @@ export class Contact {
             id: 0,
             title: 'Ubicación',
             icon: 'icon-[tabler--map-pin]',
-            subtitle: 'Av Bolivariana y marchena',
+            subtitle: SITE.street,
             subsubtitle: 'A media cuadra de la casa del freno',
         },
-        { id: 1, title: 'Contacto', icon: 'icon-[ic--outline-whatsapp]', subtitle: '0993239185' },
+        {
+            id: 1,
+            title: 'Contacto',
+            icon: 'icon-[ic--outline-whatsapp]',
+            subtitle: SITE.phoneDisplay,
+            link: whatsappUrl('Hola, quiero información sobre sus productos.'),
+        },
         {
             id: 2,
             title: 'Redes Sociales',

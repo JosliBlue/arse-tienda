@@ -18,7 +18,17 @@
                         </div>
                         <div>
                             <p class="mb-2">{{ info.title }}</p>
-                            <p class="md:text-sm text-gray-600">{{ info.subtitle }}</p>
+                            @if (info.link) {
+                                <a
+                                    [href]="info.link"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="text-gray-600 underline underline-offset-2 transition-colors hover:text-(--colorsito) md:text-sm"
+                                    >{{ info.subtitle }}</a
+                                >
+                            } @else {
+                                <p class="md:text-sm text-gray-600">{{ info.subtitle }}</p>
+                            }
                             <p class="md:text-xs text-gray-600">{{ info.subsubtitle }}</p>
                         </div>
                     </div>

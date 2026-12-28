@@ -2,7 +2,9 @@
     <div class="mx-auto w-full max-w-6xl">
         <!-- Encabezado -->
         <div class="mb-8 text-center">
-            <h2 class="text-3xl md:text-4xl font-semibold tracking-tight">Nuestra Colección</h2>
+            <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">
+                {{ selectedCategoryName() || 'Nuestra Colección' }}
+            </h1>
             <p class="mt-2 text-gray-500">Encuentra los accesorios perfectos para ti</p>
         </div>
 
@@ -101,6 +103,13 @@
                 <span class="icon-[mdi--alert-circle-outline] size-16 text-gray-300"></span>
                 <p class="mt-4 text-lg text-gray-500">No pudimos cargar los productos</p>
                 <p class="mt-1 text-sm text-gray-400">Revisa tu conexión e inténtalo de nuevo</p>
+                <button
+                    type="button"
+                    (click)="loadProducts()"
+                    class="mt-5 cursor-pointer rounded-full bg-(--colorsito) px-6 py-2.5 text-sm font-medium text-white shadow-md transition-opacity duration-200 hover:opacity-90"
+                >
+                    Reintentar
+                </button>
             </div>
         } @else if (filteredProducts().length === 0) {
             <!-- Sin resultados -->
@@ -133,7 +142,6 @@
                     <app-pagination
                         [currentPage]="currentPage()"
                         [totalPages]="totalPages()"
-                        (pageChange)="goToPage($event)"
                     />
                 </div>
             }
@@ -174,7 +182,7 @@
     >
         <!-- Cabecera -->
         <div class="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-            <h3 id="filters-title" class="text-lg font-semibold">Filtrar y ordenar</h3>
+            <h2 id="filters-title" class="text-lg font-semibold">Filtrar y ordenar</h2>
             <button
                 type="button"
                 (click)="closeFilters()"

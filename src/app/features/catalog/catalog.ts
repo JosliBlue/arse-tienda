@@ -4,6 +4,7 @@ import {
     ElementRef,
     Injector,
     OnInit,
+    PLATFORM_ID,
     afterNextRender,
     computed,
     effect,
@@ -12,12 +13,13 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, NavigationStart, Params, Router } from '@angular/router';
-import { filter } from 'rxjs';
+import { Subscription, filter } from 'rxjs';
 import { ProductService } from '@src/app/shared/services/product.service';
 import { CategoryService } from '@src/app/shared/services/category.service';
 import { CatalogFilterService } from '@src/app/shared/services/catalog-filter.service';
+import { SeoService } from '@src/app/shared/services/seo.service';
 import { Product } from '@src/app/shared/interfaces/product.interface';
 import { Category } from '@src/app/shared/interfaces/category.interface';
 import { ProductCard } from '@src/app/features/catalog/components/product-card/product-card';
@@ -27,12 +29,16 @@ import {
     getProductPricing,
     isProductAvailable,
 } from '@src/app/shared/utils/product.utils';
+import { matchesSearch, normalizeText } from '@src/app/shared/utils/text.utils';
+import { SITE } from '@src/app/shared/config/site.config';
 
 export type SortOption = 'newest' | 'price-asc' | 'price-desc';
 
 interface PricedProduct {
     product: Product;
     pricing: ProductPricing;
+    /** Nombre, etiquetas y categoría, sin tildes ni mayúsculas. */
+    searchText: string;
 }
 
 const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
@@ -62,6 +68,10 @@ export class Catalog implements OnInit {
     private readonly router = inject(Router);
     private readonly catalogFilter = inject(CatalogFilterService);
     private readonly injector = inject(Injector);
+    private readonly seo = inject(SeoService);
+    private readonly document = inject(DOCUMENT);
+    private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+    private productsSubscription?: Subscription;
 
     private readonly filterPanel = viewChild<ElementRef<HTMLElement>>('filterPanel');
     private readonly filterButton = viewChild<ElementRef<HTMLElement>>('filterButton');
@@ -80,27 +90,30 @@ export class Catalog implements OnInit {
 
     /** Precio calculado una sola vez por producto (el mismo que muestra la tarjeta). */
     private readonly pricedProducts = computed<PricedProduct[]>(() =>
-        this.products().map((product) => ({ product, pricing: getProductPricing(product) })),
+        this.products().map((product) => ({
+            product,
+            pricing: getProductPricing(product),
+            searchText: normalizeText(
+                [
+                    product.name,
+                    ...(product.tags ?? []),
+                    this.getCategoryName(product.category_id),
+                ].join(' ')
+            ),
+        }))
     );
 
     filteredProducts = computed(() => {
         const catId = this.selectedCategoryId();
-        const query = this.searchQuery().toLowerCase().trim();
+        const query = this.searchQuery().trim();
 
-        const result = this.pricedProducts().filter(({ product }) => {
+        const result = this.pricedProducts().filter(({ product, searchText }) => {
             if (!isProductAvailable(product)) return false;
             if (catId && product.category_id !== catId) return false;
-            if (
-                query &&
-                !product.name.toLowerCase().includes(query) &&
-                !product.tags?.some((t) => t.toLowerCase().includes(query))
-            ) {
-                return false;
-            }
-            return true;
+            return !query || matchesSearch(searchText, query);
         });
 
-        // Firestore ya entrega los productos por created_at desc ("Recién llegados").
+        // ProductService ya entrega los productos por created_at desc ("Recién llegados").
         // sort() es estable, así que los empates conservan ese orden.
         switch (this.sort()) {
             case 'price-asc':
@@ -115,7 +128,7 @@ export class Catalog implements OnInit {
     });
 
     totalPages = computed(() =>
-        Math.max(1, Math.ceil(this.filteredProducts().length / this.pageSize)),
+        Math.max(1, Math.ceil(this.filteredProducts().length / this.pageSize))
     );
 
     currentPage = computed(() => Math.min(this.page(), this.totalPages()));
@@ -127,14 +140,14 @@ export class Catalog implements OnInit {
 
     /** Filtros del panel (sin contar la búsqueda), para el contador del botón "Filtrar". */
     activeFilterCount = computed(
-        () =>
-            (this.selectedCategoryId() ? 1 : 0) +
-            (this.sort() !== 'newest' ? 1 : 0),
+        () => (this.selectedCategoryId() ? 1 : 0) + (this.sort() !== 'newest' ? 1 : 0)
     );
 
     hasActiveFilters = computed(
-        () => this.activeFilterCount() > 0 || this.searchQuery().trim() !== '',
+        () => this.activeFilterCount() > 0 || this.searchQuery().trim() !== ''
     );
+
+    selectedCategoryName = computed(() => this.getCategoryName(this.selectedCategoryId()));
 
     /**
      * Solo se recupera el scroll al volver con "atrás" del navegador o con los enlaces del
@@ -152,52 +165,71 @@ export class Catalog implements OnInit {
         this.router.events
             .pipe(
                 filter((event) => event instanceof NavigationStart),
-                takeUntilDestroyed(),
+                takeUntilDestroyed()
             )
             .subscribe(() => this.catalogFilter.saveScroll(this.scrollKey(), window.scrollY));
 
         // Bloquea el scroll de la página mientras el panel de filtros está abierto.
         effect(() => {
-            document.body.style.overflow = this.filtersOpen() ? 'hidden' : '';
+            this.document.body.style.overflow = this.filtersOpen() ? 'hidden' : '';
         });
-        this.destroyRef.onDestroy(() => (document.body.style.overflow = ''));
+        this.destroyRef.onDestroy(() => (this.document.body.style.overflow = ''));
+
+        effect(() => this.updateSeo());
     }
 
     ngOnInit(): void {
-        if (!this.restoreScroll) window.scrollTo({ top: 0, behavior: 'instant' });
+        if (this.isBrowser && !this.restoreScroll) window.scrollTo({ top: 0, behavior: 'instant' });
 
         // Los filtros viven en la URL para que al volver atrás se conserven.
         this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
             this.selectedCategoryId.set(params.get('cat'));
             this.searchQuery.set(params.get('q') ?? '');
             this.sort.set(this.parseSort(params.get('sort')));
-            this.page.set(this.parsePage(params.get('page')));
+            const page = this.parsePage(params.get('page'));
+            const pageChanged = page !== this.page();
+            this.page.set(page);
+            // Al cambiar de página con los enlaces de la paginación (no en la carga inicial).
+            if (this.isBrowser && pageChanged && !this.loading()) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
             this.catalogFilter.lastParams.set(this.buildQueryParams());
         });
 
-        this.productService
-            .getActiveProducts()
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-                next: (products) => {
-                    this.products.set(products);
-                    this.error.set(false);
-                    this.loading.set(false);
-                    this.restoreScrollOnce();
-                },
-                error: (err) => {
-                    console.error('Error cargando productos', err);
-                    this.error.set(true);
-                    this.loading.set(false);
-                },
-            });
+        this.loadProducts();
 
         this.categoryService
             .getCategories()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (categories) => this.categories.set(categories),
-                error: (err) => console.error('Error cargando categorías', err),
+                error: (err) => {
+                    console.error('Error cargando categorías', err);
+                    this.seo.preventCaching();
+                },
+            });
+    }
+
+    /** También lo usa el botón "Reintentar". */
+    loadProducts(): void {
+        this.loading.set(true);
+        this.error.set(false);
+        this.productsSubscription?.unsubscribe();
+        this.productsSubscription = this.productService
+            .getActiveProducts()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (products) => {
+                    this.products.set(products);
+                    this.loading.set(false);
+                    this.restoreScrollOnce();
+                },
+                error: (err) => {
+                    console.error('Error cargando productos', err);
+                    this.error.set(true);
+                    this.seo.setStatus(503);
+                    this.loading.set(false);
+                },
             });
     }
 
@@ -225,12 +257,6 @@ export class Catalog implements OnInit {
         this.searchQuery.set('');
         this.sort.set('newest');
         this.onFiltersChanged();
-    }
-
-    goToPage(page: number): void {
-        this.page.set(page);
-        this.syncFiltersToUrl();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     openFilters(): void {
@@ -268,7 +294,7 @@ export class Catalog implements OnInit {
     }
 
     /**
-     * Los productos llegan de Firestore después de navegar, así que el scroll se recupera
+     * Los productos pueden llegar después de navegar, así que el scroll se recupera
      * cuando ya están pintados (si se hiciera antes, la página aún no tendría altura).
      */
     private restoreScrollOnce(): void {
@@ -278,6 +304,27 @@ export class Catalog implements OnInit {
         if (y === null) return;
         afterNextRender(() => window.scrollTo({ top: y, behavior: 'instant' }), {
             injector: this.injector,
+        });
+    }
+
+    private updateSeo(): void {
+        const category = this.selectedCategoryName();
+        const page = this.currentPage();
+        const pageSuffix = page > 1 ? ` - Página ${page}` : '';
+
+        // El orden no crea una página distinta para los buscadores; la búsqueda no se indexa.
+        const params = new URLSearchParams();
+        if (category) params.set('cat', this.selectedCategoryId()!);
+        if (page > 1) params.set('page', String(page));
+        const query = params.toString();
+
+        this.seo.setPage({
+            title: `${category || 'Colección de joyas y accesorios'}${pageSuffix}`,
+            description: category
+                ? `${category} en ${SITE.name}, Ambato. Mira precios y modelos disponibles y pide por WhatsApp.${pageSuffix}`
+                : `Toda la colección de ${SITE.name}: collares, pulseras, anillos, bolsas y más. Mira precios y pide por WhatsApp.${pageSuffix}`,
+            path: `/catalog${query ? `?${query}` : ''}`,
+            noindex: this.searchQuery().trim() !== '',
         });
     }
 

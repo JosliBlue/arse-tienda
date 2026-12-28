@@ -9,6 +9,7 @@ import {
     hasValidDiscount,
     isProductAvailable,
 } from '@src/app/shared/utils/product.utils';
+import { productSlug } from '@src/app/shared/utils/product-url.utils';
 
 @Component({
     selector: 'app-product-card',
@@ -19,6 +20,10 @@ import {
 export class ProductCard {
     product = input.required<Product>();
     categoryName = input<string>('');
+
+    get slug(): string {
+        return productSlug(this.product());
+    }
 
     get currentVariant() {
         return getDefaultVariant(this.product());

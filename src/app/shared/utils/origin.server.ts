@@ -3,7 +3,12 @@
  * las vistas previas también apuntan al sitio real. En local se usa el de la petición.
  */
 export function publicOrigin(requestUrl?: string): string {
-    const url = process.env['URL'];
-    if (url && url !== 'undefined') return new URL(url).origin;
+    const siteUrl = process.env['URL'];
+    if (siteUrl && siteUrl !== 'undefined') return withHttps(new URL(siteUrl));
     return requestUrl ? new URL(requestUrl).origin : '';
+}
+
+/** Netlify puede dar URL con http:// aunque el sitio se sirva por https://. */
+function withHttps(url: URL): string {
+    return url.hostname === 'localhost' ? url.origin : `https://${url.host}`;
 }

@@ -67,9 +67,9 @@
                     }
 
                     <!-- Nombre -->
-                    <h2 class="break-words text-3xl font-semibold leading-tight tracking-tight md:text-4xl">
+                    <h1 class="break-words text-3xl font-semibold leading-tight tracking-tight md:text-4xl">
                         {{ p.name }}
-                    </h2>
+                    </h1>
 
                     <!-- Precio -->
                     <div class="flex flex-wrap items-end gap-3">
@@ -95,9 +95,9 @@
                     <!-- Variantes -->
                     @for (group of variantsByType; track group.type) {
                         <div>
-                            <h3 class="mb-2 text-sm font-semibold text-gray-700">
+                            <h2 class="mb-2 text-sm font-semibold text-gray-700">
                                 {{ variantTypeLabel[group.type] }}
-                            </h3>
+                            </h2>
                             <div class="flex flex-wrap gap-2">
                                 @for (variant of group.variants; track variant.id) {
                                     <button
@@ -151,9 +151,9 @@
 
                     <!-- Descripción -->
                     <div>
-                        <h3 class="mb-2 text-sm font-semibold text-gray-500 uppercase tracking-wide">
+                        <h2 class="mb-2 text-sm font-semibold text-gray-500 uppercase tracking-wide">
                             Descripción
-                        </h3>
+                        </h2>
                         <p class="break-words whitespace-pre-line leading-relaxed text-gray-600">
                             {{ p.description }}
                         </p>
@@ -172,23 +172,46 @@
                         </div>
                     }
 
-                    <!-- Enlace a Facebook -->
-                    @if (p.facebook_link) {
+                    <!-- Pedido por WhatsApp y enlace a Facebook -->
+                    <div class="mt-2 flex flex-wrap gap-3">
                         <a
-                            [href]="p.facebook_link"
+                            [href]="whatsappLink"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="mt-2 inline-flex items-center gap-2 self-start rounded-full px-6 py-3 text-sm font-medium text-white transition-all duration-300 hover:opacity-90 hover:shadow-lg"
-                            style="background-color: var(--colorsito)"
+                            class="inline-flex items-center gap-2 rounded-full bg-(--colorsito) px-6 py-3 text-sm font-medium text-white transition-all duration-300 hover:opacity-90 hover:shadow-lg"
                         >
-                            <span class="icon-[ic--baseline-facebook] size-5"></span>
-                            Ver en Facebook
+                            <span class="icon-[ic--baseline-whatsapp] size-5"></span>
+                            {{ isOutOfStock ? 'Consultar por WhatsApp' : 'Pedir por WhatsApp' }}
                         </a>
-                    }
+                        @if (p.facebook_link) {
+                            <a
+                                [href]="p.facebook_link"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="inline-flex items-center gap-2 rounded-full border border-gray-300 px-6 py-3 text-sm font-medium text-gray-700 transition-colors duration-300 hover:border-gray-400"
+                            >
+                                <span class="icon-[ic--baseline-facebook] size-5"></span>
+                                Ver en Facebook
+                            </a>
+                        }
+                    </div>
                 </div>
             </div>
         </div>
     </section>
+} @else if (error()) {
+    <div class="flex flex-col items-center justify-center px-4 py-32 text-center">
+        <span class="icon-[mdi--alert-circle-outline] size-16 text-gray-300"></span>
+        <p class="mt-4 text-lg text-gray-500">No pudimos cargar el producto</p>
+        <p class="mt-1 text-sm text-gray-400">Revisa tu conexión e inténtalo de nuevo</p>
+        <button
+            type="button"
+            (click)="retry()"
+            class="mt-5 cursor-pointer rounded-full bg-(--colorsito) px-6 py-2.5 text-sm font-medium text-white shadow-md transition-opacity duration-200 hover:opacity-90"
+        >
+            Reintentar
+        </button>
+    </div>
 } @else {
     <div class="flex flex-col items-center justify-center py-32 text-center">
         <span class="icon-[mdi--package-variant-closed] size-16 text-gray-300"></span>

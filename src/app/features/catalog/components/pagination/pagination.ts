@@ -1,15 +1,16 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
+import { Params, RouterLink } from '@angular/router';
 
 type PageItem = number | 'ellipsis';
 
 @Component({
     selector: 'app-pagination',
+    imports: [RouterLink],
     templateUrl: './pagination.html',
 })
 export class Pagination {
     currentPage = input.required<number>();
     totalPages = input.required<number>();
-    pageChange = output<number>();
 
     /** Ej.: 1 2 3 … 9  |  1 … 4 5 6 … 9  |  1 … 7 8 9 */
     pages = computed<PageItem[]>(() => {
@@ -37,8 +38,8 @@ export class Pagination {
         return items;
     });
 
-    goTo(page: number): void {
-        if (page < 1 || page > this.totalPages() || page === this.currentPage()) return;
-        this.pageChange.emit(page);
+    /** Son enlaces reales para que los buscadores lleguen a todas las páginas. */
+    pageParams(page: number): Params {
+        return { page: page > 1 ? page : null };
     }
 }

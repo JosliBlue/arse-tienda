@@ -5,12 +5,22 @@
     [class.top-0]="!isHomeRoute()"
 >
     <nav class="mx-auto flex w-full max-w-6xl items-center justify-between gap-4">
-        <div class="min-w-0">
-            <img src="/ArseAccesorios.png" class="block size-12 sm:size-14 md:hidden" />
-            <h1 class="hidden truncate text-4xl font-semibold tracking-tight md:block md:text-5xl">
+        <!-- No es un h1: cada página tiene el suyo con su propio contenido. -->
+        <a routerLink="/" aria-label="Arse Accesorios, ir al inicio" class="min-w-0">
+            <img
+                src="/ArseAccesorios.png"
+                alt="Arse Accesorios"
+                width="192"
+                height="192"
+                class="block size-12 sm:size-14 md:hidden"
+            />
+            <span
+                class="hidden truncate text-4xl font-semibold tracking-tight md:block md:text-5xl"
+                style="font-family: var(--font-plus-jakarta); color: var(--colorsito)"
+            >
                 {{ title() }}
-            </h1>
-        </div>
+            </span>
+        </a>
         <div class="flex shrink-0 gap-4 text-violet-700 sm:gap-5 md:gap-8">
             <a
                 class="flex items-center gap-1 p-1 transition-colors hover:text-purple-500"

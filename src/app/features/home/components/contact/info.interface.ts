@@ -4,4 +4,5 @@ export interface Info {
     icon: string;
     subtitle: string;
     subsubtitle?: string;
+    link?: string;
 }
